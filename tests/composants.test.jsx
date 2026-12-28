@@ -26,7 +26,7 @@ afterEach(() => {
 
 test("Recherche ne contacte le service qu’à la validation et transmet la ville choisie", () => {
   const rechercher = vi.fn(), choisir = vi.fn()
-  render(<Recherche liste={[ville]} rechercher={rechercher} choisir={choisir} fermer={vi.fn()} />)
+  render(<Recherche liste={[ville]} rechercher={rechercher} choisir={choisir} modifier={vi.fn()} fermer={vi.fn()} />)
   fireEvent.change(screen.getByRole("searchbox"), { target:{ value:" Lyon " } })
   expect(rechercher).not.toHaveBeenCalled()
   fireEvent.submit(screen.getByRole("search"))
@@ -72,6 +72,20 @@ test("App passe de la recherche au choix et permet de revenir en arrière", asyn
   expect(screen.getByText("Aucun restaurant sélectionné")).toBeTruthy()
 })
 
+test("Changer de ville retire le restaurant et ses marqueurs", async () => {
+  vi.spyOn(service, "villes").mockResolvedValue([ville])
+  vi.spyOn(service, "restaurants").mockResolvedValue([restaurant])
+  render(<App />)
+  fireEvent.change(screen.getByRole("searchbox"), { target:{ value:"Lyon" } })
+  fireEvent.submit(screen.getByRole("search"))
+  fireEvent.click(await screen.findByText(ville.libelle))
+  fireEvent.click(await screen.findByText("Sélectionner"))
+  fireEvent.change(screen.getByRole("searchbox"), { target:{ value:"Dijon" } })
+  expect(screen.queryByText("Continuer")).toBeNull()
+  expect(screen.queryByText("Sélectionner")).toBeNull()
+  expect(service.villes).toHaveBeenCalledOnce()
+})
+
 test("App propose une nouvelle tentative après un incident réseau", async () => {
   vi.spyOn(service,"villes").mockRejectedValueOnce(new Error("réseau")).mockResolvedValueOnce([])
   render(<App />)
@@ -86,7 +100,9 @@ test("App permet de rechercher manuellement si la position est refusée", () => 
   Object.defineProperty(navigator, "geolocation", { configurable:true,
     value:{ getCurrentPosition: (ok, echec) => echec() } })
   render(<App />)
+  fireEvent.change(screen.getByRole("searchbox"), { target:{ value:"Bordeaux" } })
   fireEvent.click(screen.getByLabelText("Chercher autour de moi"))
+  expect(screen.getByRole("searchbox").value).toBe("Bordeaux")
   expect(screen.getByText(/Position inaccessible/)).toBeTruthy()
   expect(screen.getByRole("searchbox").readOnly).toBe(false)
 })

@@ -6,7 +6,11 @@ export async function config() {
   if (!configuration) {
     const reponse = await fetch("./config.json")
     if (!reponse.ok) throw new Error("Configuration indisponible.")
-    configuration = await reponse.json()
+    const valeurs = await reponse.json()
+    configuration = {
+      nominatim: import.meta.env.VITE_NOMINATIM || valeurs.nominatim,
+      borne: import.meta.env.VITE_BORNE || valeurs.borne
+    }
   }
   return configuration
 }
@@ -38,11 +42,17 @@ function position(lieu) {
   return [Number(lieu.lat), Number(lieu.lon)]
 }
 
+function coordonneesValides(lieu) {
+  const [lat, lon] = position(lieu)
+  return lieu.lat != null && lieu.lon != null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180
+}
+
 export async function villes(saisie) {
   const resultats = await chercher({ city: saisie.trim(), limit: 8, featureType: "city" })
   const propositions = []
   for (const lieu of resultats) {
-    if (!lieu.name || !lieu.boundingbox) continue
+    if (!lieu?.name || !coordonneesValides(lieu) || !Array.isArray(lieu.boundingbox)
+        || lieu.boundingbox.length !== 4 || !lieu.boundingbox.every(n => Number.isFinite(Number(n)))) continue
     const [sud, nord, ouest, est] = lieu.boundingbox
     const adresse = lieu.address || {}
     const libelle = [lieu.name, adresse.county, adresse.state, adresse.postcode].filter(Boolean).join(", ")
@@ -61,11 +71,22 @@ function normaliser(texte) {
     .toLowerCase().replace(/[^a-z0-9]/g, "")
 }
 
+export function adresseRestaurant(lieu) {
+  const a = lieu.address || {}
+  const ville = a.city || a.town || a.village || a.municipality
+  const voie = a.road || a.pedestrian || a.square
+  if (!voie || !ville) return lieu.display_name
+  const rue = [a.house_number, voie].filter(Boolean).join(" ")
+  const commune = [a.postcode, ville].filter(Boolean).join(" ")
+  return [lieu.name, rue, commune].join(", ")
+}
+
 export async function restaurants(ville) {
   const resultats = await chercher({
     q: "McDonald's", limit: 40, viewbox: ville.zone, bounded: 1
   })
   return resultats.filter(lieu => {
+    if (!lieu?.osm_id || !coordonneesValides(lieu) || !adresseRestaurant(lieu)) return false
     const a = lieu.address || {}
     const commune = a.city || a.town || a.village || a.municipality
     // Un rectangle peut couvrir plusieurs communes, y compris une banlieue.
@@ -74,7 +95,7 @@ export async function restaurants(ville) {
       && ["fast_food", "restaurant"].includes(lieu.type)
   }).map(lieu => ({
     id: lieu.osm_type + lieu.osm_id, centre: position(lieu),
-    adresse: lieu.display_name, nom: lieu.name
+    adresse: adresseRestaurant(lieu), nom: lieu.name
   }))
 }
 

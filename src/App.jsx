@@ -26,7 +26,16 @@ export default function App() {
     }
   }
 
+  function reinitialiser() {
+    setListe([])
+    setLieux([])
+    setZone(null)
+    setSelection(null)
+    setMessage("")
+  }
+
   function rechercher(texte) {
+    reinitialiser()
     charger(async () => {
       const resultat = await villes(texte)
       setListe(resultat)
@@ -45,13 +54,16 @@ export default function App() {
     })
   }
 
-  function localiser() {
+  function localiser(effacerChamp) {
     setListe([])
     if (!navigator.geolocation) return setMessage("Localisation indisponible. Saisissez une ville.")
     setCharge(true)
     setMessage("Localisation en cours…")
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => choisir(alentours(coords.latitude, coords.longitude)),
+      ({ coords }) => {
+        effacerChamp()
+        choisir(alentours(coords.latitude, coords.longitude))
+      },
       () => { setCharge(false); setMessage("Position inaccessible. Saisissez une ville.") },
       { timeout: 10000 }
     )
@@ -71,7 +83,7 @@ export default function App() {
   return <main>
     <Carte zone={zone} lieux={lieux} selection={selection} choisir={setSelection}/>
     <Recherche charge={charge} liste={liste} rechercher={rechercher} choisir={choisir}
-      localiser={localiser} fermer={() => { setListe([]); if (!charge) setMessage("") }} />
+      localiser={localiser} modifier={reinitialiser} fermer={() => { setListe([]); if (!charge) setMessage("") }} />
     <div role="status" className="etat">{message}</div>
     <Selection restaurant={selection} continuer={continuer} retirer={() => setSelection(null)} />
   </main>

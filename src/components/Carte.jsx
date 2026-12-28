@@ -30,7 +30,7 @@ export default function Carte({ zone, lieux, selection, choisir }) {
     <Cadrage zone={zone} lieux={lieux} selection={selection} />
     {lieux.map(lieu => <Marker key={lieu.id} position={lieu.centre} icon={icone}
       alt={lieu.adresse} title={lieu.adresse}>
-      <Popup autoPanPaddingTopLeft={[20, 130]} autoPanPaddingBottomRight={[20, 92]} maxWidth={235}>
+      <Popup autoPanPaddingTopLeft={[20, 130]} autoPanPaddingBottomRight={[20, selection ? 190 : 92]} maxWidth={222}>
         <p>{lieu.adresse}</p>
         <button className="jaune" onClick={() => choisir(lieu)}>Sélectionner</button>
       </Popup>
